@@ -172,6 +172,7 @@ class GCN_Agent(Agent):
         for i_episode in tqdm(range(num_episodes), position=0, leave=True):
             # Initialize the environment and state
             _state, data = self.env.reset()
+            self.memory = ReplayMemory(3_000)
             mask = data['valid_actions']
             state = _state, mask
             eps_rew = 0

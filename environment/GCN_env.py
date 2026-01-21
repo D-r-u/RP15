@@ -13,6 +13,9 @@ from config import device
 from torch_geometric.data import Data
 import numpy as np
 
+NODE_FEATURE_DIM = 4
+
+
 class Env(gym.Env):
     # Constructor, create graphs, set some variables for gym, house keeping stuff
     def __init__(self, save_file: str, num_nodes_in_graph: int = 5, max_neighbors=5, graph=None) -> None:
@@ -88,8 +91,9 @@ class Env(gym.Env):
 
         self.neighbors = list(self.graph.neighbors(self.current_node))
         valid_actions = self.get_valid_actions()
-        node_data = self.format_src_tgt(self.current_node, self.target)
-        return Data(x=node_data, edge_index=self.edge_list, edge_attr=self.edge_weights), rewards[0], done, {'valid_actions': valid_actions}
+        node_data = self.compute_node_features()
+        return Data(x=node_data, edge_index=self.edge_list), rewards[0], done, {'valid_actions': valid_actions}
+
 
     def get_valid_actions(self):
         valid_actions = torch.zeros(
@@ -146,9 +150,8 @@ class Env(gym.Env):
             print("latency_data", latency_record.mean(),
                   np.median(latency_record))
             self.latency_record = []
-        node_data = self.format_src_tgt(self.current_node, self.target)
-
-        return Data(x=node_data, edge_index=self.edge_list, edge_attr=self.edge_weights), {'valid_actions': valid_actions}
+        node_data = self.compute_node_features()
+        return Data(x=node_data, edge_index=self.edge_list), {'valid_actions': valid_actions}
 
     # not used / doesn't make sense to use given the problem
     def _render(self, mode: str = 'human', close: bool = False) -> None:
@@ -200,5 +203,25 @@ class Env(gym.Env):
         for node in self.graph.nodes():
             neighbor_dict[node] = nx.neighbors(self.graph, node)
         return neighbor_dict
+    
+    def compute_node_features(self):
+        x = torch.zeros((self.num_nodes_in_graph, NODE_FEATURE_DIM), device=device)
+
+        for node in self.graph.nodes():
+            neighbors = list(self.graph.neighbors(node))
+            if neighbors:
+                lat = sum(self.graph[node][n]['weight'] for n in neighbors) / len(neighbors)
+                bw  = sum(self.graph[node][n]['capacity'] for n in neighbors) / len(neighbors)
+            else:
+                lat, bw = 0.0, 0.0
+
+            x[node, 2] = lat
+            x[node, 3] = bw
+
+        x[self.current_node, 0] = 1.0   # source
+        x[self.target, 1] = 1.0         # destination
+
+        return x
+
 
 

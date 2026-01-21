@@ -5,8 +5,10 @@ import os
 from environment.env import Env as link_hop_env
 from models.DQN import *
 import time
-from models.GCN import GCN_Agent, GCN
+#from models.GCN import GCN_Agent, GCN
 from environment.GCN_env import Env
+from models.GraphSAGE import GraphSAGEPolicy, GCN_Agent
+
 directory = "training_data"
 
 
@@ -20,6 +22,8 @@ if not os.path.exists(directory):
 # torch.cpu.manual_seed(1)
 
 lwr = -1.51  # used for evaluating models based on reward function
+NODE_FEATURE_DIM = 4
+
 
 
 def ma():
@@ -65,6 +69,39 @@ def gcn():
 
     policy_net = GCN(num_nodes, max_neighbors).to(device)
     target_net = GCN(num_nodes, max_neighbors).to(device)
+
+    gcn = GCN_Agent(
+        outputs=num_nodes,
+        policy_net=policy_net,
+        target_net=target_net,
+        num_nodes=num_nodes,
+        env=environment
+    )
+    start_time = time.time()
+    gcn.run(300)
+    print(f'took {time.time()-start_time} (s)')
+
+def graph_sage():
+    num_nodes = 50
+    max_neighbors = 50
+
+    environment = Env("training_data/save_file",
+                      num_nodes_in_graph=num_nodes, 
+                      max_neighbors=max_neighbors,
+                      graph = G )
+
+    policy_net = GraphSAGEPolicy(
+        num_nodes=num_nodes,
+        out_dim=max_neighbors,
+        node_feat_dim=NODE_FEATURE_DIM
+    ).to(device)
+
+    target_net = GraphSAGEPolicy(
+        num_nodes=num_nodes,
+        out_dim=max_neighbors,
+        node_feat_dim=NODE_FEATURE_DIM
+    ).to(device)
+
 
     gcn = GCN_Agent(
         outputs=num_nodes,
@@ -159,7 +196,8 @@ def genrt_flows(num_flows):
 G = create_graph(50,   100,   "50nodes.brite")
 flows = genrt_flows(70)
 nodes_to_remove = []
-ma()
-gcn()
+#ma()
+graph_sage()
+#gcn()
 ecmp()
 spf()
